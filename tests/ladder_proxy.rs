@@ -275,7 +275,22 @@ fn config_for(surplus: &str, openrouter: &str, surplus_cap: f64) -> String {
 }
 
 /// Starts a router against the two mocks and returns its base URL.
+/// Installs a subscriber that takes every event and writes it nowhere.
+///
+/// A `tracing` event's fields are evaluated only when something is listening,
+/// so without this every log line on a path these tests drive goes unexecuted:
+/// a field that panicked while formatting would pass here and fail in
+/// production, and the coverage gate counts those lines as never run. Shared
+/// across the binary, and safe to call from every test.
+fn observe_every_event() {
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(std::io::sink)
+        .try_init();
+}
+
 async fn start_router(config: &str) -> String {
+    observe_every_event();
     // Both providers need a credential or every rung is skipped. Injecting
     // them beats mutating the process environment, which is global state
     // shared with every other test in this binary.
