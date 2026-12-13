@@ -19,6 +19,7 @@ fn chosen(cap: Option<f64>, prefer: Vec<String>) -> Chosen {
         cheapest_per_1m: None,
         min_discount_pct: Some(91),
         prefer,
+        only: Vec::new(),
         reasoning_effort: None,
         score_multiplier: 1.0,
         score: None,
