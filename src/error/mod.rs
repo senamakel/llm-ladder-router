@@ -120,7 +120,7 @@ pub enum Error {
     /// the fence, which would leave the rung silently unfenced.
     #[error(
         "{field} names sellers with `only` on provider {provider}, which cannot restrict them; \
-         `only` is for OpenRouter rungs"
+         `only` is for OpenRouter and Surplus rungs"
     )]
     UnenforceableOnly {
         /// The configuration field that carried the fence.

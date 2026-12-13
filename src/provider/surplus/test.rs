@@ -179,7 +179,7 @@ fn the_paths_name_the_model_and_the_buyer() {
 }
 
 #[test]
-fn only_the_model_is_rewritten_in_the_body() {
+fn an_unsteered_rung_rewrites_only_the_model() {
     let mut body = serde_json::json!({ "model": "flash", "temperature": 0.5 });
     apply_routing(&mut body, &chosen(Some(95)));
 
@@ -189,6 +189,75 @@ fn only_the_model_is_rewritten_in_the_body() {
     // reach a Surplus endpoint.
     assert!(body.get("provider").is_none());
     assert!(body.get("max_price_per_1m").is_none());
+}
+
+#[test]
+fn prefer_and_only_steer_sellers_in_surplus_own_fields() {
+    // Surplus routes an unsteered request to whichever seller is cheapest at
+    // that moment, so a conversation hops sellers and loses its warm prompt
+    // cache: measured on kimi-k3.1-pro, 65% of a six-turn thread cached
+    // unsteered against 83% with every turn on one seller. `provider_order` is
+    // the soft form that keeps failover; `provider` is the allow-list.
+    let mut steered = chosen(None);
+    steered.prefer = vec!["openrouter".to_string(), "engy".to_string()];
+    steered.only = vec![
+        "openrouter".to_string(),
+        "engy".to_string(),
+        "venice".to_string(),
+    ];
+    let mut body = serde_json::json!({ "model": "opus", "max_tokens": 16 });
+    apply_routing(&mut body, &steered);
+
+    assert_eq!(
+        body["provider_order"],
+        serde_json::json!(["openrouter", "engy"])
+    );
+    assert_eq!(
+        body["provider"],
+        serde_json::json!(["openrouter", "engy", "venice"])
+    );
+    assert_eq!(body["model"], "glm-5.2");
+    assert_eq!(body["max_tokens"], 16);
+    // OpenRouter's spelling would be ignored by Surplus at best.
+    assert!(body.get("only").is_none());
+}
+
+#[test]
+fn an_offer_is_tagged_with_the_family_surplus_steers_on() {
+    // The order book names a seller for display ("Venice AI") and separately
+    // by the id `provider` and `provider_order` accept ("venice"). Fencing and
+    // pinning match on the tag, so it has to be the id.
+    let body = serde_json::json!({
+        "offers": [
+            {
+                "provider": "Venice AI",
+                "provider_id": "venice",
+                "price_input_per_1m": 2_000_000.0,
+                "price_output_per_1m": 10_000_000.0,
+                "direct_output_per_1m": 10_000_000.0,
+                "available": true,
+                "healthy": true,
+            },
+            {
+                "provider": "Somebody",
+                "price_input_per_1m": 2_000_000.0,
+                "price_output_per_1m": 10_000_000.0,
+                "direct_output_per_1m": 10_000_000.0,
+                "available": true,
+                "healthy": true,
+            },
+        ]
+    });
+    let prices = parse_order_book(body.to_string().as_bytes()).unwrap();
+    let tags: Vec<_> = prices
+        .offers
+        .iter()
+        .map(|offer| offer.tag.clone())
+        .collect();
+
+    assert_eq!(tags, vec![Some("venice".to_string()), None]);
+    assert!(prices.offers[0].answers_to_any(&["venice".to_string()]));
+    assert!(!prices.offers[1].answers_to_any(&["venice".to_string()]));
 }
 
 #[test]

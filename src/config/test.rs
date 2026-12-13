@@ -1482,7 +1482,7 @@ fn the_connect_deadline_defaults_to_ten_seconds_and_can_be_set() {
 }
 
 #[test]
-fn a_seller_fence_is_read_and_held_to_openrouter() {
+fn a_seller_fence_is_read_and_held_to_the_marketplaces() {
     let config = Config::parse(
         r#"
         [providers.openrouter]
@@ -1504,7 +1504,7 @@ fn a_seller_fence_is_read_and_held_to_openrouter() {
         vec!["wafer/us"]
     );
 
-    // Surplus cannot carry a fence, and ignoring one would unfence the rung.
+    // Surplus carries a fence as its own `provider` allow-list.
     let on_surplus = Config::parse(
         r#"
         [providers.surplus]
@@ -1516,15 +1516,38 @@ fn a_seller_fence_is_read_and_held_to_openrouter() {
         name = "fast"
           [[ladders.rungs]]
           provider = "surplus"
-          model = "deepseek-v4.1-flash"
+          model = "kimi-k3.1-pro"
+          only = ["openrouter", "venice"]
+        "#,
+    )
+    .unwrap();
+    assert_eq!(
+        on_surplus.ladder("fast").unwrap().rungs[0].only,
+        vec!["openrouter", "venice"]
+    );
+
+    // Venice is a single seller and cannot carry a fence, and ignoring one
+    // would unfence the rung.
+    let on_venice = Config::parse(
+        r#"
+        [providers.venice]
+        kind = "venice"
+        base_url = "https://api.venice.ai/api/v1"
+        api_key_env = "LADDER_TEST_UNSET_KEY"
+
+        [[ladders]]
+        name = "fast"
+          [[ladders.rungs]]
+          provider = "venice"
+          model = "kimi-k3.1-pro"
           only = ["wafer"]
         "#,
     )
     .unwrap_err();
     assert!(
-        matches!(&on_surplus, Error::UnenforceableOnly { field, provider }
-            if field.contains("rung 0") && provider == "surplus"),
-        "unexpected error: {on_surplus}"
+        matches!(&on_venice, Error::UnenforceableOnly { field, provider }
+            if field.contains("rung 0") && provider == "venice"),
+        "unexpected error: {on_venice}"
     );
 
     let on_fallback = Config::parse(
@@ -1534,9 +1557,9 @@ fn a_seller_fence_is_read_and_held_to_openrouter() {
         base_url = "https://openrouter.ai/api/v1"
         api_key_env = "LADDER_TEST_UNSET_KEY"
 
-        [providers.surplus]
-        kind = "surplus"
-        base_url = "https://api.surplusintelligence.ai"
+        [providers.venice]
+        kind = "venice"
+        base_url = "https://api.venice.ai/api/v1"
         api_key_env = "LADDER_TEST_UNSET_KEY"
 
         [[ladders]]
@@ -1545,7 +1568,7 @@ fn a_seller_fence_is_read_and_held_to_openrouter() {
           provider = "openrouter"
           model = "deepseek/deepseek-v4.1-flash"
           [ladders.fallback]
-          provider = "surplus"
+          provider = "venice"
           model = "deepseek-v4.1-flash"
           only = ["wafer"]
         "#,

@@ -653,15 +653,22 @@ pub struct Rung {
     /// ceiling: restated as a minimum discount off the model's direct price.
     pub max_cost_per_unit: Option<f64>,
     /// Sub-providers to prefer when the marketplace supports steering.
+    ///
+    /// On `OpenRouter` this is `provider.order`, an endpoint slug or tag; on
+    /// Surplus it is `provider_order`, a seller family id such as `venice`.
+    /// Either way the named sellers are tried first and the rest stay
+    /// reachable behind them.
     #[serde(default)]
     pub prefer: Vec<String>,
-    /// The only sub-providers this rung may be served by, on `OpenRouter`.
+    /// The only sub-providers this rung may be served by, on `OpenRouter` or
+    /// Surplus.
     ///
     /// Where [`Rung::prefer`] is an order with fallbacks allowed, this is a
-    /// fence: the request carries `provider.only` with `allow_fallbacks`
-    /// off, and admission and pricing consider only these sellers. An entry
-    /// is a provider slug (`wafer`, every endpoint it runs) or an endpoint tag
-    /// (`wafer/us`, that one).
+    /// fence, and admission and pricing consider only these sellers. On
+    /// `OpenRouter` the request carries `provider.only` with `allow_fallbacks`
+    /// off, and an entry is a provider slug (`wafer`, every endpoint it runs)
+    /// or an endpoint tag (`wafer/us`, that one). On Surplus it carries the
+    /// `provider` allow-list, and an entry is a seller family id (`venice`).
     ///
     /// When none of them can serve, the rung fails and the ladder advances,
     /// rather than the marketplace quietly substituting a seller. That is the

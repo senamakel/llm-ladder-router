@@ -162,8 +162,8 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// [`Error::UnenforceableOnly`] when the fence is on any provider but
-    /// `OpenRouter`.
+    /// [`Error::UnenforceableOnly`] when the fence is on a provider that is
+    /// not a marketplace: only `OpenRouter` and Surplus choose among sellers.
     fn check_only(&self, rung: &Rung, field: &str) -> Result<()> {
         if rung.only.is_empty() {
             return Ok(());
@@ -172,7 +172,7 @@ impl Config {
             .providers
             .get(&rung.provider)
             .map(|provider| provider.kind);
-        if kind != Some(ProviderKind::OpenRouter) {
+        if !matches!(kind, Some(ProviderKind::OpenRouter | ProviderKind::Surplus)) {
             return Err(Error::UnenforceableOnly {
                 field: field.to_string(),
                 provider: rung.provider.clone(),

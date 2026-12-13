@@ -333,8 +333,29 @@ nor be substituted for it.
 
 An entry is a provider slug or an endpoint tag. A session pin still steers
 inside the fence. When no fenced seller can serve, the rung fails and the ladder
-advances, so a fenced ladder that must not 502 wants a `fallback`. `only` is
-refused at load time on any other provider, which cannot carry it.
+advances, so a fenced ladder that must not 502 wants a `fallback`.
+
+Surplus takes both, spelled as its seller family ids (`provider_id` in its
+order book: `openrouter`, `venice`, `engy`, …). `prefer` becomes its
+`provider_order` and `only` its `provider` allow-list:
+
+```toml
+  [[ladders.rungs]]
+  provider = "surplus"
+  model = "kimi-k3.1-pro"
+  prefer = ["openrouter", "engy"]   # tried first, in order; the rest follow
+```
+
+This matters more on Surplus than anywhere else. Unsteered, it sends each
+request to whichever seller is cheapest at that moment, and it reports the
+seller as `unknown`, so a session pin has nothing to learn from. A long
+conversation then hops sellers and pays for its whole prompt again on each hop:
+measured on `kimi-k3.1-pro`, a six-turn thread over a 45k-token prefix cached
+65% of its prompt tokens unsteered and 83% with every turn on one seller, which
+is the most a thread whose first turn must miss can cache.
+
+`only` is refused at load time on Venice and Mistral, which are single sellers
+and cannot carry it.
 
 ### Ultimate fallback
 
