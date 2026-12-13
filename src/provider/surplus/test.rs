@@ -200,12 +200,22 @@ fn prefer_and_only_steer_sellers_in_surplus_own_fields() {
     // the soft form that keeps failover; `provider` is the allow-list.
     let mut steered = chosen(None);
     steered.prefer = vec!["openrouter".to_string(), "engy".to_string()];
-    steered.only = vec!["openrouter".to_string(), "engy".to_string(), "venice".to_string()];
+    steered.only = vec![
+        "openrouter".to_string(),
+        "engy".to_string(),
+        "venice".to_string(),
+    ];
     let mut body = serde_json::json!({ "model": "opus", "max_tokens": 16 });
     apply_routing(&mut body, &steered);
 
-    assert_eq!(body["provider_order"], serde_json::json!(["openrouter", "engy"]));
-    assert_eq!(body["provider"], serde_json::json!(["openrouter", "engy", "venice"]));
+    assert_eq!(
+        body["provider_order"],
+        serde_json::json!(["openrouter", "engy"])
+    );
+    assert_eq!(
+        body["provider"],
+        serde_json::json!(["openrouter", "engy", "venice"])
+    );
     assert_eq!(body["model"], "glm-5.2");
     assert_eq!(body["max_tokens"], 16);
     // OpenRouter's spelling would be ignored by Surplus at best.
@@ -239,7 +249,11 @@ fn an_offer_is_tagged_with_the_family_surplus_steers_on() {
         ]
     });
     let prices = parse_order_book(body.to_string().as_bytes()).unwrap();
-    let tags: Vec<_> = prices.offers.iter().map(|offer| offer.tag.clone()).collect();
+    let tags: Vec<_> = prices
+        .offers
+        .iter()
+        .map(|offer| offer.tag.clone())
+        .collect();
 
     assert_eq!(tags, vec![Some("venice".to_string()), None]);
     assert!(prices.offers[0].answers_to_any(&["venice".to_string()]));
