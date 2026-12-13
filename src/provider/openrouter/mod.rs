@@ -164,9 +164,14 @@ pub fn apply_routing(body: &mut serde_json::Value, chosen: &Chosen) {
     }
     if !chosen.prefer.is_empty() {
         provider.insert("order".to_string(), chosen.prefer.clone().into());
-        // Never pin exclusively: an exclusive pin has been observed to leave
-        // requests hanging while idle sub-providers sat unused.
+        // A preference is never exclusive on its own: an exclusive pin has
+        // been observed to leave requests hanging while idle sub-providers sat
+        // unused. A rung that wants exclusivity says so with `only`, below.
         provider.insert("allow_fallbacks".to_string(), true.into());
+    }
+    if !chosen.only.is_empty() {
+        provider.insert("only".to_string(), chosen.only.clone().into());
+        provider.insert("allow_fallbacks".to_string(), false.into());
     }
     if !provider.is_empty() {
         object.insert("provider".to_string(), provider.into());

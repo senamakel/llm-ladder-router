@@ -123,6 +123,9 @@ pub struct Chosen {
     pub min_discount_pct: Option<u8>,
     /// Sub-providers the rung asked to prefer.
     pub prefer: Vec<String>,
+    /// The only sub-providers the rung may be served by, from
+    /// [`Rung::only`][crate::config::Rung::only]. Empty leaves the choice open.
+    pub only: Vec<String>,
     /// How hard this rung should be asked to think, when the ladder or the rung
     /// declared it and the caller did not.
     pub reasoning_effort: Option<String>,
