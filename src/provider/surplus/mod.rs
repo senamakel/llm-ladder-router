@@ -28,7 +28,11 @@ struct OrderBook {
 
 #[derive(Debug, Deserialize)]
 struct MarketOffer {
+    /// The seller's display name, such as `Venice AI`.
     provider: Option<String>,
+    /// The seller's family id, such as `venice`: the spelling Surplus's
+    /// `provider` and `provider_order` request fields accept.
+    provider_id: Option<String>,
     /// Micro-USD per million tokens.
     price_input_per_1m: Option<f64>,
     /// Micro-USD per million tokens.
@@ -143,10 +147,9 @@ pub fn parse_order_book(body: &[u8]) -> Result<ModelPrices> {
                     .provider
                     .clone()
                     .unwrap_or_else(|| "unknown".to_string()),
-                // Surplus does not expose a steering slug per seller, and its
-                // `provider` allow-list names upstream families rather than
-                // individual offers, so there is nothing to steer with.
-                tag: None,
+                // Surplus steers on a seller family, not an individual offer,
+                // so the family id is the slug a fence or a pin names.
+                tag: offer.provider_id.clone().filter(|id| !id.trim().is_empty()),
                 prompt_per_1m: prompt / MICRO_USD,
                 completion_per_1m: completion / MICRO_USD,
                 // Kept as `None` when nothing was published, so
@@ -456,9 +459,22 @@ pub fn job_is_finished(job: &serde_json::Value) -> bool {
 /// The model is rewritten - the ceiling travels in the path, not the body -
 /// and the `developer` role is folded back to `system`; see
 /// `fold_developer_role` for why that one exception exists.
+///
+/// A rung's sellers are steered in Surplus's own fields, which it strips
+/// before the upstream call: `prefer` becomes `provider_order`, tried first
+/// and in order with every other seller still reachable behind them, and
+/// `only` becomes the `provider` allow-list. Left unsteered, Surplus sends
+/// each request to whichever seller is cheapest at that moment, so a long
+/// conversation hops sellers and pays for its whole prompt again on each hop.
 pub fn apply_routing(body: &mut serde_json::Value, chosen: &Chosen) {
     if let Some(object) = body.as_object_mut() {
         object.insert("model".to_string(), chosen.model.clone().into());
+        if !chosen.prefer.is_empty() {
+            object.insert("provider_order".to_string(), chosen.prefer.clone().into());
+        }
+        if !chosen.only.is_empty() {
+            object.insert("provider".to_string(), chosen.only.clone().into());
+        }
     }
     fold_developer_role(body);
 }
