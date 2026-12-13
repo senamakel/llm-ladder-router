@@ -27,6 +27,7 @@ fn chosen(min_discount_pct: Option<u8>) -> Chosen {
         cheapest_per_1m: None,
         min_discount_pct,
         prefer: Vec::new(),
+        only: Vec::new(),
         reasoning_effort: None,
         score_multiplier: 1.0,
         score: None,

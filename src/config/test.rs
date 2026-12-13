@@ -1480,3 +1480,79 @@ fn the_connect_deadline_defaults_to_ten_seconds_and_can_be_set() {
         std::time::Duration::from_secs(3)
     );
 }
+
+#[test]
+fn a_seller_fence_is_read_and_held_to_openrouter() {
+    let config = Config::parse(
+        r#"
+        [providers.openrouter]
+        kind = "openrouter"
+        base_url = "https://openrouter.ai/api/v1"
+        api_key_env = "LADDER_TEST_UNSET_KEY"
+
+        [[ladders]]
+        name = "fast"
+          [[ladders.rungs]]
+          provider = "openrouter"
+          model = "deepseek/deepseek-v4.1-flash"
+          only = ["wafer/us"]
+        "#,
+    )
+    .unwrap();
+    assert_eq!(
+        config.ladder("fast").unwrap().rungs[0].only,
+        vec!["wafer/us"]
+    );
+
+    // Surplus cannot carry a fence, and ignoring one would unfence the rung.
+    let on_surplus = Config::parse(
+        r#"
+        [providers.surplus]
+        kind = "surplus"
+        base_url = "https://api.surplusintelligence.ai"
+        api_key_env = "LADDER_TEST_UNSET_KEY"
+
+        [[ladders]]
+        name = "fast"
+          [[ladders.rungs]]
+          provider = "surplus"
+          model = "deepseek-v4.1-flash"
+          only = ["wafer"]
+        "#,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&on_surplus, Error::UnenforceableOnly { field, provider }
+            if field.contains("rung 0") && provider == "surplus"),
+        "unexpected error: {on_surplus}"
+    );
+
+    let on_fallback = Config::parse(
+        r#"
+        [providers.openrouter]
+        kind = "openrouter"
+        base_url = "https://openrouter.ai/api/v1"
+        api_key_env = "LADDER_TEST_UNSET_KEY"
+
+        [providers.surplus]
+        kind = "surplus"
+        base_url = "https://api.surplusintelligence.ai"
+        api_key_env = "LADDER_TEST_UNSET_KEY"
+
+        [[ladders]]
+        name = "fast"
+          [[ladders.rungs]]
+          provider = "openrouter"
+          model = "deepseek/deepseek-v4.1-flash"
+          [ladders.fallback]
+          provider = "surplus"
+          model = "deepseek-v4.1-flash"
+          only = ["wafer"]
+        "#,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&on_fallback, Error::UnenforceableOnly { field, .. } if field.contains("fallback")),
+        "unexpected error: {on_fallback}"
+    );
+}

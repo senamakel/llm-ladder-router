@@ -204,3 +204,22 @@ fn a_snapshot_carries_a_list_price_only_when_given_one() {
     };
     assert_eq!(bare.with_list_price(Some(list)).list_price, Some(list));
 }
+
+#[test]
+fn an_offer_answers_to_its_slug_its_endpoint_tag_and_its_name() {
+    let mut wafer = offer("Wafer", 0.10, 0.48);
+    wafer.tag = Some("wafer/us".to_string());
+
+    // The provider slug takes every endpoint the provider runs.
+    assert!(wafer.answers_to_any(&["wafer".to_string()]));
+    // The endpoint tag takes that endpoint.
+    assert!(wafer.answers_to_any(&["Wafer/US".to_string()]));
+    // The display name, as the marketplace reports the seller that served.
+    assert!(wafer.answers_to_any(&["Wafer".to_string()]));
+    // Another endpoint of the same provider is a different seller.
+    assert!(!wafer.answers_to_any(&["wafer/nvfp4".to_string()]));
+    // A prefix of the slug is not the slug.
+    assert!(!wafer.answers_to_any(&["waf".to_string()]));
+    assert!(!wafer.answers_to_any(&["deepinfra".to_string()]));
+    assert!(!wafer.answers_to_any(&[]));
+}

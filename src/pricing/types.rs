@@ -31,6 +31,28 @@ pub struct Offer {
 }
 
 impl Offer {
+    /// Whether this offer is one of the named sellers.
+    ///
+    /// An entry matches a sub-provider by its slug, so `wafer` takes every
+    /// endpoint Wafer runs, or one endpoint by its tag, so `wafer/us` takes
+    /// that one and not `wafer/nvfp4`. Compared case- and space-insensitively,
+    /// against the display name as well, as [`ModelPrices::steering_slug`]
+    /// does.
+    #[must_use]
+    pub fn answers_to_any(&self, entries: &[String]) -> bool {
+        let tag = self.tag.as_deref().map(fold);
+        let name = fold(&self.provider);
+        entries.iter().map(|entry| fold(entry)).any(|entry| {
+            name == entry
+                || tag.as_deref().is_some_and(|tag| {
+                    tag == entry
+                        || tag
+                            .strip_prefix(entry.as_str())
+                            .is_some_and(|rest| rest.starts_with('/'))
+                })
+        })
+    }
+
     /// The price this offer should be judged on, USD per million tokens.
     #[must_use]
     pub fn price(&self, basis: CostBasis) -> f64 {

@@ -117,6 +117,7 @@ impl Config {
                     });
                 }
                 self.check_rung_ceilings(ladder, index, rung)?;
+                self.check_only(rung, &format!("ladder {} rung {index} only", ladder.name))?;
                 check_effort(
                     rung.reasoning_effort.as_deref(),
                     &format!("ladder {} rung {index} reasoning_effort", ladder.name),
@@ -136,6 +137,7 @@ impl Config {
                         provider: fallback.provider.clone(),
                     });
                 }
+                self.check_only(fallback, &format!("ladder {} fallback only", ladder.name))?;
                 if fallback.max_cost_per_1m.is_some() || fallback.max_cost_per_unit.is_some() {
                     return Err(Error::FallbackCeiling {
                         field: format!("ladder {} fallback ceiling", ladder.name),
@@ -152,6 +154,30 @@ impl Config {
             }
         }
 
+        Ok(())
+    }
+
+    /// Checks that a rung's `only` fence, if it has one, is on a provider that
+    /// can enforce it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnenforceableOnly`] when the fence is on any provider but
+    /// `OpenRouter`.
+    fn check_only(&self, rung: &Rung, field: &str) -> Result<()> {
+        if rung.only.is_empty() {
+            return Ok(());
+        }
+        let kind = self
+            .providers
+            .get(&rung.provider)
+            .map(|provider| provider.kind);
+        if kind != Some(ProviderKind::OpenRouter) {
+            return Err(Error::UnenforceableOnly {
+                field: field.to_string(),
+                provider: rung.provider.clone(),
+            });
+        }
         Ok(())
     }
 

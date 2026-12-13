@@ -282,6 +282,7 @@ fn admit(
                 cheapest_per_1m: None,
                 min_discount_pct: None,
                 prefer: rung.prefer.clone(),
+                only: rung.only.clone(),
                 reasoning_effort: ladder.effort_for(rung),
                 score_multiplier: rung.effective_score_multiplier(),
                 // Nothing to divide: an unpriced rung cannot be ranked against
@@ -296,7 +297,14 @@ fn admit(
         return Err(SkipReason::StalePriceData);
     }
 
-    let admitted = model_prices.admitted(cap, ladder.cost_basis);
+    // A fenced rung is judged on the sellers it may use. Without this, a cheaper
+    // seller outside the fence would admit and rank the rung, and the
+    // marketplace would then refuse the fenced request at the real price.
+    let admitted: Vec<_> = model_prices
+        .admitted(cap, ladder.cost_basis)
+        .into_iter()
+        .filter(|offer| rung.only.is_empty() || offer.answers_to_any(&rung.only))
+        .collect();
     if admitted.is_empty() {
         return Err(SkipReason::NoSellerUnderCap {
             // No ceiling and no usable offer means the marketplace reported
@@ -322,6 +330,7 @@ fn admit(
         cheapest_per_1m,
         min_discount_pct: cap.and_then(|cap| model_prices.discount_floor_pct(cap)),
         prefer: rung.prefer.clone(),
+        only: rung.only.clone(),
         reasoning_effort: ladder.effort_for(rung),
         score_multiplier: multiplier,
         score: cheapest_per_1m.map(|price| price / multiplier),

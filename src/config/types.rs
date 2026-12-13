@@ -655,6 +655,23 @@ pub struct Rung {
     /// Sub-providers to prefer when the marketplace supports steering.
     #[serde(default)]
     pub prefer: Vec<String>,
+    /// The only sub-providers this rung may be served by, on `OpenRouter`.
+    ///
+    /// Where [`Rung::prefer`] is an order with fallbacks allowed, this is a
+    /// fence: the request carries `provider.only` with `allow_fallbacks`
+    /// off, and admission and pricing consider only these sellers. An entry
+    /// is a provider slug (`wafer`, every endpoint it runs) or an endpoint tag
+    /// (`wafer/us`, that one).
+    ///
+    /// When none of them can serve, the rung fails and the ladder advances,
+    /// rather than the marketplace quietly substituting a seller. That is the
+    /// point, and also the cost: a fenced rung has no in-marketplace failover,
+    /// so a ladder that must not 502 wants a `fallback` beside it.
+    ///
+    /// Refused at load time on any other provider, which has no way to carry
+    /// it; ignoring it there would quietly unfence the rung.
+    #[serde(default)]
+    pub only: Vec<String>,
     /// What this rung's model is worth, as a multiple of a baseline model's
     /// price.
     ///
