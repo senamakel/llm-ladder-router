@@ -73,6 +73,12 @@ async fn an_invalid_configuration_stops_the_router() {
 
 #[tokio::test]
 async fn a_valid_configuration_is_loaded_and_handed_to_the_server() {
+    // The "configuration loaded" event's fields are evaluated only when a
+    // subscriber is listening. Install it here rather than relying on another
+    // test having done so first: otherwise whether those lines count as covered
+    // depends on test order, and CI's coverage gate failed on exactly that.
+    init_tracing();
+
     // Hold a port so `serve` gets as far as binding and then fails, which
     // exercises the whole load-and-serve path without leaving a server running.
     let held = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

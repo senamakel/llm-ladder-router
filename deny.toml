@@ -7,7 +7,15 @@ all-features = true
 [advisories]
 # Fail on any crate with a security advisory or an unmaintained warning.
 # Add an entry here only with a comment explaining the exposure and the plan.
-ignore = []
+ignore = [
+    # humantime is flagged unmaintained because it wraps chrono, which is.
+    # It is not a vulnerability, and the advisory lists no safe upgrade. The
+    # router uses it, through humantime-serde, only to read duration strings
+    # ("30s", "15m") from its own config and to stamp RFC 3339 times on usage
+    # records. Replacing it is its own change; until then this is the one
+    # unmaintained crate accepted on purpose.
+    { id = "RUSTSEC-2026-0542", reason = "unmaintained, not vulnerable; no safe upgrade exists, used only to parse config durations" },
+]
 
 [licenses]
 # Licenses accepted for this crate and its dependencies. Keep GPL-3.0-only for
