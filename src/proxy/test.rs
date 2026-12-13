@@ -33,7 +33,22 @@ name = "flash"
   model = "m"
 "#;
 
+/// Installs a subscriber that takes every event and writes it nowhere.
+///
+/// A `tracing` event's fields are evaluated only when something is listening,
+/// so without this every log line on a path these tests drive goes unexecuted:
+/// a field that panicked while formatting would pass here and fail in
+/// production, and the coverage gate counts those lines as never run. Shared
+/// across the binary, and safe to call from every test.
+fn observe_every_event() {
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(std::io::sink)
+        .try_init();
+}
+
 fn state_with(server: &str) -> State {
+    observe_every_event();
     let text = format!("[server]\n{server}\n{OPEN}");
     let config = Config::parse(&text).unwrap();
     // Inject the credential so the rung is always reached and always fails at
@@ -346,6 +361,7 @@ async fn free_port() -> u16 {
 }
 
 fn serving_config(bind: &str, upstream: &str) -> Config {
+    observe_every_event();
     Config::parse(&format!(
         r#"
         [server]
