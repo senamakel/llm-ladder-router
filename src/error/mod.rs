@@ -116,6 +116,19 @@ pub enum Error {
         provider: String,
     },
 
+    /// A rung fenced its sellers with `only` on a provider that cannot carry
+    /// the fence, which would leave the rung silently unfenced.
+    #[error(
+        "{field} names sellers with `only` on provider {provider}, which cannot restrict them; \
+         `only` is for OpenRouter rungs"
+    )]
+    UnenforceableOnly {
+        /// The configuration field that carried the fence.
+        field: String,
+        /// The provider it named.
+        provider: String,
+    },
+
     /// A rung carried a price ceiling on a surface that no marketplace
     /// filters by price.
     #[error(
