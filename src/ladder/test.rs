@@ -1055,3 +1055,77 @@ fn a_rate_limited_skip_reads_as_a_wait() {
         "rate limited, retry in 42s"
     );
 }
+
+/// One `OpenRouter` rung fenced to Wafer, under a ceiling.
+const FENCED: &str = r#"
+[providers.openrouter]
+kind = "open_router"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "LADDER_TEST_UNSET_KEY"
+
+[[ladders]]
+name = "fast"
+
+  [[ladders.rungs]]
+  provider = "openrouter"
+  model = "deepseek/deepseek-v4.1-flash"
+  max_cost_per_1m = 0.60
+  only = ["wafer"]
+"#;
+
+fn tagged(provider: &str, tag: &str, completion_per_1m: f64) -> Offer {
+    Offer {
+        tag: Some(tag.to_string()),
+        ..offer(provider, completion_per_1m)
+    }
+}
+
+#[test]
+fn a_fenced_rung_is_admitted_and_priced_on_its_own_sellers() {
+    let config = Config::parse(FENCED).unwrap();
+    let ladder = config.ladder("fast").unwrap();
+    let mut table = PriceTable::new();
+    table.insert(
+        "openrouter",
+        "deepseek/deepseek-v4.1-flash",
+        ModelPrices::new(vec![
+            tagged("DeepInfra", "deepinfra/fp8", 0.20),
+            tagged("Wafer", "wafer/us", 0.48),
+            tagged("Wafer", "wafer/nvfp4", 0.55),
+        ]),
+    );
+
+    let chosen = select(&config, ladder, &table, &funded(), &[])
+        .chosen
+        .unwrap();
+
+    // DeepInfra is cheaper but outside the fence, so it neither admits nor
+    // prices the rung.
+    assert_eq!(chosen.admitted, vec!["wafer/us", "wafer/nvfp4"]);
+    assert_eq!(chosen.cheapest_per_1m, Some(0.48));
+    assert_eq!(chosen.only, vec!["wafer"]);
+}
+
+#[test]
+fn a_fenced_rung_whose_sellers_are_priced_out_is_skipped() {
+    let config = Config::parse(FENCED).unwrap();
+    let ladder = config.ladder("fast").unwrap();
+    let mut table = PriceTable::new();
+    table.insert(
+        "openrouter",
+        "deepseek/deepseek-v4.1-flash",
+        // Something fits under 0.60, but nothing inside the fence does.
+        ModelPrices::new(vec![
+            tagged("DeepInfra", "deepinfra/fp8", 0.20),
+            tagged("Wafer", "wafer/us", 0.90),
+        ]),
+    );
+
+    let selection = select(&config, ladder, &table, &funded(), &[]);
+
+    assert!(selection.chosen.is_none());
+    assert!(matches!(
+        selection.skipped[0].reason,
+        SkipReason::NoSellerUnderCap { .. }
+    ));
+}

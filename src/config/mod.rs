@@ -168,7 +168,10 @@ impl Config {
         if rung.only.is_empty() {
             return Ok(());
         }
-        let kind = self.providers.get(&rung.provider).map(|provider| provider.kind);
+        let kind = self
+            .providers
+            .get(&rung.provider)
+            .map(|provider| provider.kind);
         if kind != Some(ProviderKind::OpenRouter) {
             return Err(Error::UnenforceableOnly {
                 field: field.to_string(),

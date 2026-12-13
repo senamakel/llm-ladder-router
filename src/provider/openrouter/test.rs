@@ -203,3 +203,30 @@ fn a_success_is_served() {
         Disposition::Served
     );
 }
+
+#[test]
+fn a_fenced_rung_sends_only_with_fallbacks_off() {
+    let mut fenced = chosen(None, Vec::new());
+    fenced.only = vec!["wafer/us".to_string()];
+    let mut body = serde_json::json!({ "model": "flash" });
+    apply_routing(&mut body, &fenced);
+
+    assert_eq!(body["provider"]["only"], serde_json::json!(["wafer/us"]));
+    // The fence is the point: no other seller may be substituted.
+    assert_eq!(body["provider"]["allow_fallbacks"], false);
+    assert!(body["provider"].get("order").is_none());
+}
+
+#[test]
+fn a_session_pin_on_a_fenced_rung_orders_inside_the_fence() {
+    // A pin arrives as a preference; it must not reopen the fence.
+    let mut fenced = chosen(Some(2.50), vec!["wafer/us".to_string()]);
+    fenced.only = vec!["wafer".to_string()];
+    let mut body = serde_json::json!({ "model": "flash" });
+    apply_routing(&mut body, &fenced);
+
+    assert_eq!(body["provider"]["order"], serde_json::json!(["wafer/us"]));
+    assert_eq!(body["provider"]["only"], serde_json::json!(["wafer"]));
+    assert_eq!(body["provider"]["allow_fallbacks"], false);
+    assert_eq!(body["provider"]["max_price"]["completion"], 2.50);
+}
