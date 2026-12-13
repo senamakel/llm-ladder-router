@@ -316,6 +316,26 @@ that *is* tried and fails upstream drops out and the next-best rung takes the
 request; a request the caller got wrong is returned as-is rather than replayed
 and charged again at every rung.
 
+### Fencing a rung to named sellers
+
+`prefer` orders an `OpenRouter` rung's sellers and lets the marketplace fall back
+to the rest. `only` fences them instead: the request carries `provider.only`
+with `allow_fallbacks` off, and the rung is admitted and priced on those
+sellers alone, so a cheaper seller outside the fence can neither win the rung
+nor be substituted for it.
+
+```toml
+  [[ladders.rungs]]
+  provider = "openrouter"
+  model = "deepseek/deepseek-v4.1-flash"
+  only = ["wafer/us"]     # one endpoint; "wafer" takes every Wafer endpoint
+```
+
+An entry is a provider slug or an endpoint tag. A session pin still steers
+inside the fence. When no fenced seller can serve, the rung fails and the ladder
+advances, so a fenced ladder that must not 502 wants a `fallback`. `only` is
+refused at load time on any other provider, which cannot carry it.
+
 ### Ultimate fallback
 
 When a 502 is less useful than paying the current market price, give a ladder
